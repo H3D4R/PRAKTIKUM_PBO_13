@@ -1,23 +1,22 @@
 import logging
-from models import Product  # Wajib diimpor dari models.py
+from models import Product
 
-LOGGER = logging.getLogger('REPOSITORY')
+LOGGER = logging.getLogger("REPOSITORY")
+
 
 class ProductRepository:
-    """Mengambil data produk (simulasi database)."""
+    """Repository produk (simulasi database)."""
+
     def __init__(self):
-        # Data hardcoded untuk simulasi:
         self._products = {
-            "P001": Product(id="P001", name="Laptop Gaming", price=15000000),
-            "P002": Product(id="P002", name="Mouse Wireless", price=250000),
-            "P003": Product(id="P003", name="Keyboard Mech", price=800000),
+            "P001": Product("P001", "Laptop Gaming", 15_000_000),
+            "P002": Product("P002", "Mouse Wireless", 250_000),
+            "P003": Product("P003", "Keyboard Mech", 800_000),
         }
-        LOGGER.info("ProductRepository initialized with 3 products.")
+        LOGGER.info("ProductRepository initialized.")
 
     def get_all(self) -> list[Product]:
-        """Mengambil semua produk yang tersedia."""
         return list(self._products.values())
 
     def get_by_id(self, product_id: str) -> Product | None:
-        """Mencari produk berdasarkan ID."""
         return self._products.get(product_id)

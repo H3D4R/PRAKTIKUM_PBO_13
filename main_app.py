@@ -1,96 +1,90 @@
 import logging
 from repositories import ProductRepository
-from services import IPaymentProcessor, ShoppingCart, CashPayment
-from models import Product  # Diperlukan untuk type hint di _handle_add_item
+from services import ShoppingCart, DebitCardPayment
 
-LOGGER = logging.getLogger('MAIN_APP')
+# =================================================
+# SETUP LOGGING
+# =================================================
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(name)s - %(levelname)s - %(message)s"
+)
+LOGGER = logging.getLogger("MAIN_APP")
+
+
+# =================================================
+# ORCHESTRATOR / APPLICATION LAYER
+# =================================================
 class PosApp:
-    """Kelas Orchestrator (Aplikasi Utama). Hanya mengkoordinasi flow dan menerapkan DI."""
-    def __init__(self,
-        repository: ProductRepository,
-        payment_processor: IPaymentProcessor
-    ):
+    def __init__(self, repository, cart, payment):
         self.repository = repository
-        self.payment_processor = payment_processor
-        self.cart = ShoppingCart()
-        LOGGER.info("POS Application Initialized.")
+        self.cart = cart
+        self.payment = payment
 
-    def _display_menu(self):
-        LOGGER.info("\n--- DAFTAR PRODUK ---")
-        for p in self.repository.get_all():
-            LOGGER.info(f"[{p.id}] {p.name} Rp{p.price:,.0f}")
+    def show_products(self):
+        LOGGER.info("Menampilkan produk.")
+        for product in self.repository.get_all():
+            print(f"[{product.id}] {product.name} Rp{product.price:,.0f}")
 
-    def _handle_add_item(self):
-        product_id = input("Masukkan ID Produk: ").strip().upper()
+    def add_to_cart(self):
+        product_id = input("Masukkan ID Barang: ").strip()
         product = self.repository.get_by_id(product_id)
-        
+
         if not product:
-            LOGGER.warning("Produk tidak ditemukan.")
+            print("Produk tidak ditemukan.")
             return
 
-        try:
-            quantity = int(input("Jumlah (default 1): ") or "1")
-            if quantity <= 0: raise ValueError
-            self.cart.add_item(product, quantity)
-        except ValueError:
-            LOGGER.error("Jumlah tidak valid.")
+        qty = int(input("Masukkan jumlah: "))
+        self.cart.add_item(product, qty)
+        print("Produk ditambahkan ke keranjang.")
 
-    def _handle_checkout(self):
-        total = self.cart.total_price
-        if total == 0:
-            LOGGER.warning("Keranjang kosong.")
+    def checkout(self):
+        if not self.cart.get_items():
+            print("Keranjang kosong.")
             return
-            
-        LOGGER.info(f"\nTotal Belanja: Rp {total:,.0f}")
-        
-        success = self.payment_processor.process(total)
 
-        if success:
-            LOGGER.info("TRANSAKSI BERHASIL.")
-            self._print_receipt()
-            self.cart = ShoppingCart()  # Reset cart
-        else:
-            LOGGER.error("TRANSAKSI GAGAL.")
-
-    def _print_receipt(self):
-        LOGGER.info("\n--- STRUK PEMBELIAN ---")
+        print("\n=== RINGKASAN BELANJA ===")
         for item in self.cart.get_items():
-            LOGGER.info(f"{item.product.name} x{item.quantity} = Rp{item.subtotal:,.0f}")
-        LOGGER.info("---------------------------")
-        LOGGER.info(f"TOTAL AKHIR: Rp{self.cart.total_price:,.0f}")
-        LOGGER.info("---------------------------")
+            print(f"{item.product.name} x{item.quantity} = Rp{item.subtotal:,.0f}")
 
-# TITIK MASUK UTAMA (Orchestration)
-if __name__ == "__main__":
-    # Setup Logging awal
-    logging.basicConfig(level=logging.INFO, format='%(name)s - %(levelname)s - %(message)s')
+        total = self.cart.total_price
+        print(f"TOTAL: Rp{total:,.0f}")
 
-    # 1. Instantiate Lapisan Data
-    repo = ProductRepository()
-
-    # 2. Instantiate Service (Implementasi Konkret)
-    payment_method = CashPayment()
-
-    # 3. Inject Dependencies ke Aplikasi Utama
-    app = PosApp(repository=repo, payment_processor=payment_method)
-
-    # Tambahkan loop CLI sederhana untuk interaksi
-    while True:
-        print("\nMenu:")
-        print("1. Tampilkan Produk")
-        print("2. Tambah ke Keranjang")
-        print("3. Checkout")
-        print("4. Keluar")
-        choice = input("Pilih opsi (1-4): ")
-
-        if choice == "1":
-            app._display_menu()
-        elif choice == "2":
-            app._handle_add_item()
-        elif choice == "3":
-            app._handle_checkout()
-        elif choice == "4":
-            LOGGER.info("Aplikasi dihentikan.")
-            break
+        if self.payment.process(total):
+            print("Transaksi selesai. Terima kasih!")
         else:
-            LOGGER.warning("Pilihan tidak valid.")
+            print("Transaksi gagal.")
+
+    def run(self):
+        while True:
+            print("\nMenu:")
+            print("1. Tampilkan Produk")
+            print("2. Tambah ke Keranjang")
+            print("3. Checkout")
+            print("0. Keluar")
+
+            choice = input("Pilih menu: ").strip()
+
+            if choice == "1":
+                self.show_products()
+            elif choice == "2":
+                self.add_to_cart()
+            elif choice == "3":
+                self.checkout()
+            elif choice == "0":
+                print("Keluar dari aplikasi.")
+                break
+            else:
+                print("Menu tidak valid.")
+
+
+# =================================================
+# ENTRY POINT (DI DITERAPKAN DI SINI)
+# =================================================
+if __name__ == "__main__":
+    repo = ProductRepository()
+    cart = ShoppingCart()
+    payment = DebitCardPayment()  # Challenge OCP/DIP
+
+    app = PosApp(repo, cart, payment)
+    app.run()

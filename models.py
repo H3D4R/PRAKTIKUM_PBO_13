@@ -1,19 +1,19 @@
 from dataclasses import dataclass
-from typing import List
 
 @dataclass
 class Product:
+    """Merepresentasikan data produk."""
     id: str
     name: str
     price: float
 
+
 @dataclass
 class CartItem:
+    """Item dalam keranjang belanja."""
     product: Product
     quantity: int
 
     @property
     def subtotal(self) -> float:
-        """Menghitung subtotal untuk item ini."""
         return self.product.price * self.quantity
-    
